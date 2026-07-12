@@ -267,6 +267,11 @@ public class TrajectorySolver
 
             var time = lowerTime.PlusSeconds(lowerTime.SecondsUntil(upperTime) / 2);
 
+            if (Math.Abs(lowerTime.SecondsUntil(upperTime)) < 1e-8)
+            {
+                return time;
+            }
+
             InterceptState interceptState = _CalculateInterceptState(orbit, target.Orbit, time);
 
             if (
