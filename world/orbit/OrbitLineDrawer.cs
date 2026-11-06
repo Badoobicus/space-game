@@ -133,7 +133,13 @@ public partial class OrbitLineDrawer : Control
 
     private MeshInstance3D _GeneratePatchLineMesh(Patch patch)
     {
-        if (!patch.EndTime.HasValue)
+        if (
+            !patch.EndTime.HasValue
+            || (
+                patch.Orbit.Period > 0
+                && patch.StartTime.SecondsUntil(patch.EndTime.Value) > patch.Orbit.Period
+            )
+        )
         {
             return _GenerateEllipticalOrbitLineMesh(patch.Orbit, _patchLineMaterial);
         }
