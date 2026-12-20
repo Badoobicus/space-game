@@ -15,8 +15,7 @@ These conventions apply to gameplay code, scenes, resources, and rendering. For 
   labels, and input handling in the corresponding scene scripts. Views consume simulation state rather than using
   their transforms as the authoritative orbital state.
 - Prefer `System.Math` and ordinary .NET collections in numerical code. Keep Godot vectors, resources, signals, and
-  logging at integration points when practical. Existing `Vector3d` conversions and Godot calls in solvers are
-  compatibility points to consider when relevant, not a requirement to spread engine dependencies further.
+  logging at integration points when practical.
 - Extend the type that already owns a behavior when its responsibility remains coherent. Extract a helper or type
   when it owns a distinct invariant, isolates engine interaction, or has independent reuse. File length alone is
   not a reason to add a new abstraction.
@@ -78,7 +77,8 @@ These conventions apply to gameplay code, scenes, resources, and rendering. For 
   configured simulation scale; do not assume SI units merely because a formula is gravitational. Keep radians in
   calculations and perform degree conversion where values are authored or displayed.
 - Distinguish center-relative positions from absolute simulation positions and node-local/global coordinates. Use
-  the existing parent-chain conversion in `OrbitUtils` when appropriate, and explain any orbital-axis conversion.
+  the existing parent-chain conversion in `OrbitUtils` when appropriate, and explain any orbital-axis conversion
+  whose convention is unclear from the code.
 - Bound iterative work and make convergence thresholds meaningful for the quantity being compared. Define what a
   solver returns or throws when it cannot converge; do not silently present a partial prediction as a complete one.
 - Preserve established sentinel meanings, such as a negative `Period` for a non-elliptical orbit, until intentionally

@@ -8,8 +8,7 @@ Before creating or editing C# code, read:
 - [Godot and simulation guidance](docs/agents/GODOT.md).
 
 For scenes, resources, shaders, and other gameplay changes, read the Godot guide as well.
-Apply the guides to new or changed code; avoid unrelated style refactoring. Existing code can predate these
-conventions and is not an instruction to reproduce every pattern.
+Apply the guides to new or changed code and avoid unrelated style refactoring.
 
 ## Project map
 
@@ -29,6 +28,11 @@ parallel architecture layers merely to sort files by type.
 - Make the smallest coherent change that fully addresses the request, and preserve unrelated local changes.
   Refactor only where needed to implement the requested behavior or when refactoring is explicitly requested;
   avoid incidental cleanup, file or member shuffling, and new abstractions.
+- Make behavior clear through names and structure. Add a comment only when the code still leaves an important
+  assumption, constraint, or decision unclear.
+- Keep comments and docs focused on current behavior and leave the history of replaced behavior to version control.
+  If an older pattern is still in use and readers need to know about it, say where it can be maintained and which
+  approach to follow for new work.
 - Look for existing functions that already perform the needed work before adding another implementation. Reuse or
   narrowly extend them when their contracts fit, without broadening the task into a general redesign.
 - Check the project files for the actual SDK and target frameworks before introducing language or engine features.

@@ -8,8 +8,11 @@ public class Trajectory
 
     public ImmutableArray<Patch> Patches => _patches;
     public Patch CurrentPatch => _patches[0];
+    public Patch TerminalPatch => _patches[^1];
 
-    public Trajectory(ICollection<Patch> patches)
+    public UniverseTime PredictedUntil { get; }
+
+    public Trajectory(ICollection<Patch> patches, UniverseTime predictedUntil)
     {
         if (patches == null || patches.Count == 0)
         {
@@ -17,11 +20,12 @@ public class Trajectory
         }
 
         _patches = [.. patches];
+        PredictedUntil = predictedUntil;
     }
 
     public Trajectory FilterActivePatches(UniverseTime time)
     {
-        if (time < CurrentPatch.EndTime)
+        if (CurrentPatch.EndTime == null || time < CurrentPatch.EndTime)
         {
             return this;
         }
@@ -36,7 +40,7 @@ public class Trajectory
             }
         }
 
-        return new Trajectory(patches);
+        return new Trajectory(patches, PredictedUntil);
     }
 
     public Trajectory WithTargetEpoch(UniverseTime targetEpoch)
@@ -50,6 +54,6 @@ public class Trajectory
             );
         }
 
-        return new Trajectory(patches);
+        return new Trajectory(patches, PredictedUntil);
     }
 }

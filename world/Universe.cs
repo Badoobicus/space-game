@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 public partial class Universe : Node
@@ -43,7 +44,10 @@ public partial class Universe : Node
             _orbitables.Add(vessel);
         }
 
-        _SimulateOrbitables();
+        if (!TrySimulateOrbitables(_time))
+        {
+            return;
+        }
 
         EmitSignalUniverseInitialized();
 
@@ -56,31 +60,27 @@ public partial class Universe : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        var prevTime = _time;
+        UniverseTime targetTime;
 
         if (_targetWarpTime > _time)
         {
-            _time = _targetWarpTime;
+            targetTime = _targetWarpTime;
             _targetWarpTime = UniverseTime.Zero;
         }
         else if (_resetTime)
         {
-            _time = UniverseTime.Zero;
+            targetTime = UniverseTime.Zero;
             _resetTime = false;
         }
         else
         {
-            _time = _time.PlusSeconds(_timeWarp * delta);
+            targetTime = _time.PlusSeconds(_timeWarp * delta);
         }
 
-        if (_time.MajorUnits != prevTime.MajorUnits)
+        if (TrySimulateOrbitables(targetTime))
         {
-            _ShiftEpoch();
+            EmitSignalTimeChanged(_time.MajorUnits, _time.Seconds);
         }
-
-        _SimulateOrbitables();
-
-        EmitSignalTimeChanged(_time.MajorUnits, _time.Seconds);
     }
 
     public override void _Input(InputEvent @event)
@@ -161,8 +161,56 @@ public partial class Universe : Node
         return result;
     }
 
-    private void _SimulateOrbitables()
+    private bool TrySimulateOrbitables(UniverseTime targetTime)
     {
+        List<(Vessel Vessel, Trajectory Trajectory)> trajectoryUpdates = null;
+        foreach (var vessel in _vesselsById.Values)
+        {
+            if (vessel.Orbit == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                var trajectory = vessel.Trajectory == null
+                    ? TrajectorySolver.SolveTrajectory(vessel.Orbit, targetTime)
+                    : TrajectorySolver.ExtendTrajectory(vessel.Trajectory, targetTime);
+                trajectory = trajectory.FilterActivePatches(targetTime);
+                if (trajectory != vessel.Trajectory)
+                {
+                    trajectoryUpdates ??= [];
+                    trajectoryUpdates.Add((vessel, trajectory));
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                GD.PushError($"Failed to solve trajectory for vessel {vessel.VesselId}: {ex}");
+                return false;
+            }
+        }
+
+        if (trajectoryUpdates != null)
+        {
+            foreach (var (vessel, trajectory) in trajectoryUpdates)
+            {
+                if (vessel.Trajectory == null || !trajectory.Patches.SequenceEqual(vessel.Trajectory.Patches))
+                {
+                    _vesselsWithDirtyPatches.Add(vessel);
+                }
+
+                vessel.Trajectory = trajectory;
+                vessel.Orbit = trajectory.CurrentPatch.Orbit;
+            }
+        }
+
+        bool shouldShiftEpoch = targetTime.MajorUnits != _time.MajorUnits;
+        _time = targetTime;
+        if (shouldShiftEpoch)
+        {
+            _ShiftEpoch();
+        }
+
         foreach (var orbitable in _orbitables)
         {
             if (orbitable.Orbit == null)
@@ -170,40 +218,12 @@ public partial class Universe : Node
                 continue;
             }
 
-            if (orbitable is Vessel vessel)
-            {
-                var prevTrajectory = vessel.Trajectory;
-
-                try
-                {
-                    vessel.Trajectory =
-                        vessel.Trajectory == null
-                            ? TrajectorySolver.SolveTrajectory(vessel.Orbit, _time)
-                            : vessel.Trajectory.FilterActivePatches(_time);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    throw new InvalidOperationException(
-                        $"Failed to solve trajectory for vessel {vessel.VesselId}",
-                        ex
-                    );
-                }
-
-                vessel.Orbit = vessel.Trajectory.CurrentPatch.Orbit;
-
-                if (
-                    prevTrajectory == null
-                    || vessel.Trajectory.CurrentPatch != prevTrajectory.CurrentPatch
-                )
-                {
-                    _vesselsWithDirtyPatches.Add(vessel);
-                }
-            }
-
             var state = orbitable.Orbit.SolveStateAtTime(_time);
             orbitable.Position = state.Position;
             orbitable.Velocity = state.Velocity;
         }
+
+        return true;
     }
 
     private void _ShiftEpoch()
@@ -223,6 +243,7 @@ public partial class Universe : Node
             {
                 vessel.Trajectory = vessel.Trajectory.WithTargetEpoch(_time);
                 vessel.Orbit = vessel.Trajectory.CurrentPatch.Orbit;
+                _vesselsWithDirtyPatches.Add(vessel);
             }
         }
     }
